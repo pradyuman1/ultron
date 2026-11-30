@@ -37,11 +37,15 @@ export async function POST(request: NextRequest) {
     }
 
     return NextResponse.json({ response, newMemories });
-  } catch (error) {
+  } catch (error: any) {
     console.error("Chat API error:", error);
+    const msg =
+      error?.message?.includes("GEMINI_API_KEY")
+        ? "GEMINI_API_KEY is missing in Vercel. Please add GEMINI_API_KEY to your Vercel project Environment Variables."
+        : "Failed to process chat message";
     return NextResponse.json(
-      { error: "Failed to process chat message" },
-      { status: 500 }
+      { error: msg, response: "Boss, " + msg },
+      { status: 200 }
     );
   }
 }

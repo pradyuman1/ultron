@@ -40,7 +40,7 @@ export async function chatWithUltron(
 ): Promise<string> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) {
-    throw new Error("GEMINI_API_KEY environment variable is not set");
+    return "Boss, GEMINI_API_KEY is not set in Vercel Environment Variables. Please add GEMINI_API_KEY in Vercel Project Settings > Environment Variables and redeploy!";
   }
   const genAI = new GoogleGenerativeAI(apiKey);
 

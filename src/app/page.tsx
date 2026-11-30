@@ -58,7 +58,11 @@ export default function Home() {
         const assistantMessage: ChatMessage = {
           id: uuidv4(),
           role: "assistant",
-          content: data.response || data.message || "I could not process that.",
+          content:
+            data.response ||
+            data.message ||
+            data.error ||
+            "I could not process that.",
           timestamp: new Date(),
         };
 
@@ -87,6 +91,24 @@ export default function Home() {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ text }),
       });
+
+      if (!response.ok) {
+        // Fallback to browser SpeechSynthesis if ElevenLabs is not configured or fails
+        if (typeof window !== "undefined" && "speechSynthesis" in window) {
+          window.speechSynthesis.cancel();
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = "en-IN";
+          utterance.rate = 1.0;
+          utterance.pitch = 0.9;
+          utterance.onend = () => setUltronState("idle");
+          utterance.onerror = () => setUltronState("idle");
+          window.speechSynthesis.speak(utterance);
+          return;
+        }
+        setUltronState("idle");
+        return;
+      }
+
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const audio = new Audio(url);
@@ -97,14 +119,31 @@ export default function Home() {
       };
 
       audio.onerror = () => {
-        setUltronState("idle");
+        // Fallback to browser speech if audio playback fails
+        if (typeof window !== "undefined" && "speechSynthesis" in window) {
+          const utterance = new SpeechSynthesisUtterance(text);
+          utterance.lang = "en-IN";
+          utterance.onend = () => setUltronState("idle");
+          utterance.onerror = () => setUltronState("idle");
+          window.speechSynthesis.speak(utterance);
+        } else {
+          setUltronState("idle");
+        }
         URL.revokeObjectURL(url);
       };
 
       await audio.play();
     } catch (error) {
       console.error("TTS error:", error);
-      setUltronState("idle");
+      if (typeof window !== "undefined" && "speechSynthesis" in window) {
+        const utterance = new SpeechSynthesisUtterance(text);
+        utterance.lang = "en-IN";
+        utterance.onend = () => setUltronState("idle");
+        utterance.onerror = () => setUltronState("idle");
+        window.speechSynthesis.speak(utterance);
+      } else {
+        setUltronState("idle");
+      }
     }
   };
 

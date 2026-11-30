@@ -3,31 +3,50 @@ import path from "path";
 import { v4 as uuidv4 } from "uuid";
 import type { Memory } from "@/types";
 
-const DATA_DIR = path.resolve("./data");
+const isServerless =
+  !!process.env.VERCEL || !!process.env.AWS_LAMBDA_FUNCTION_NAME;
+const DATA_DIR = isServerless ? "/tmp" : path.resolve("./data");
 const MEMORIES_FILE = path.join(DATA_DIR, "memories.json");
 
+let memoryCache: Memory[] = [];
+
 function ensureDataFile(): void {
-  if (!fs.existsSync(DATA_DIR)) {
-    fs.mkdirSync(DATA_DIR, { recursive: true });
-  }
-  if (!fs.existsSync(MEMORIES_FILE)) {
-    fs.writeFileSync(MEMORIES_FILE, JSON.stringify([], null, 2), "utf-8");
+  try {
+    if (!fs.existsSync(DATA_DIR)) {
+      fs.mkdirSync(DATA_DIR, { recursive: true });
+    }
+    if (!fs.existsSync(MEMORIES_FILE)) {
+      fs.writeFileSync(MEMORIES_FILE, JSON.stringify([], null, 2), "utf-8");
+    }
+  } catch {
+    // Serverless fallback
   }
 }
 
 function readMemories(): Memory[] {
-  ensureDataFile();
-  const raw = fs.readFileSync(MEMORIES_FILE, "utf-8");
   try {
-    return JSON.parse(raw);
+    ensureDataFile();
+    if (fs.existsSync(MEMORIES_FILE)) {
+      const raw = fs.readFileSync(MEMORIES_FILE, "utf-8");
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length > 0) {
+        memoryCache = parsed;
+      }
+    }
   } catch {
-    return [];
+    // Fallback to cache
   }
+  return memoryCache;
 }
 
 function writeMemories(memories: Memory[]): void {
-  ensureDataFile();
-  fs.writeFileSync(MEMORIES_FILE, JSON.stringify(memories, null, 2), "utf-8");
+  memoryCache = memories;
+  try {
+    ensureDataFile();
+    fs.writeFileSync(MEMORIES_FILE, JSON.stringify(memories, null, 2), "utf-8");
+  } catch {
+    // In-memory fallback
+  }
 }
 
 export function getMemories(): Memory[] {
